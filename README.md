@@ -46,7 +46,7 @@ Once the `datadog_agent` module is installed on your `puppetserver`/`puppetmaste
     }
     ```
 
-    Passing the key as `Sensitive`, for example the result of a secret lookup, marks it as sensitive: PuppetDB does not store it, and Puppet redacts it in logs and reports. It is still part of the catalog sent to the agent. On Windows and with `puppet_run_reports` the key is also passed unwrapped to the installer options and to the reports configuration.
+    If you pass the key as `Sensitive`, for example as the result of a secret lookup, PuppetDB doesn't store it, and Puppet redacts it in logs and reports. The key is still included in the catalog that Puppet sends to the Puppet agent. On Windows, the key is also passed unwrapped to the installer options. When `puppet_run_reports` is enabled, the key is also passed unwrapped to the reports configuration.
 
     ```conf
     class { 'datadog_agent':

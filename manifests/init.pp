@@ -14,6 +14,7 @@
 #       Force the hostname to whatever you want. (default: auto-detected)
 #   $api_key:
 #       Your DataDog API Key. Please replace with your key value.
+#       May be given as Sensitive, then datadog.yaml is managed as Sensitive content.
 #   $agent_flavor:
 #       Linux-only. The Agent flavor to install, eg: "datadog-agent" or "datadog-iot-agent".
 #   $collect_ec2_tags
@@ -261,7 +262,7 @@ class datadog_agent (
   String $dd_url = '',
   String $datadog_site = $datadog_agent::params::datadog_site,
   String $host = '',
-  String $api_key = 'your_API_key',
+  Variant[String, Sensitive[String]] $api_key = 'your_API_key',
   Enum['datadog-agent', 'Datadog Agent', 'datadog-iot-agent'] $agent_flavor = $datadog_agent::params::package_name,
   Boolean $collect_ec2_tags = false,
   Boolean $collect_gce_tags = false,
@@ -369,6 +370,11 @@ class datadog_agent (
   Optional[Enum['host', 'docker', 'all']] $apm_instrumentation_enabled = undef,
   Optional[Array[String]] $apm_instrumentation_libraries = undef,
 ) inherits datadog_agent::params {
+  $_api_key = $api_key ? {
+    Sensitive => $api_key.unwrap,
+    default   => $api_key,
+  }
+
   #In this regex, version '1:6.15.0~rc.1-1' would match as $1='1:', $2='6', $3='15', $4='0', $5='~rc.1', $6='1'
   if $agent_version != 'latest' and $agent_version =~ /([0-9]+:)?([0-9]+)\.([0-9]+)\.([0-9]+)((?:~|-)[^0-9\s-]+[^-\s]*)?(?:-([0-9]+))?/ {
     $_agent_major_version = Integer($2, 10)
@@ -482,7 +488,7 @@ class datadog_agent (
           agent_repo_uri       => $agent_repo_uri,
           agent_version        => $agent_full_version,
           msi_location         => $win_msi_location,
-          api_key              => $api_key,
+          api_key              => $_api_key,
           hostname             => $host,
           tags                 => $local_tags,
           ensure               => $win_ensure,
@@ -674,7 +680,7 @@ class datadog_agent (
   $_trusted_facts_tags = datadog_agent::tag6($trusted_facts_to_tags, true, $trusted)
 
   $_agent_config = {
-    'api_key' => $api_key,
+    'api_key' => $_api_key,
     'dd_url' => $dd_url,
     'site' => $datadog_site,
     'cmd_port' => $cmd_port,
@@ -695,6 +701,12 @@ class datadog_agent (
 
   $agent_config = deep_merge($_agent_config, $extra_config)
 
+  $_agent_yaml = template('datadog_agent/datadog.yaml.erb')
+  $agent_yaml_content = $api_key ? {
+    Sensitive => Sensitive($_agent_yaml),
+    default   => $_agent_yaml,
+  }
+
   if ($facts['os']['name'] == 'Windows') {
     file { 'C:/ProgramData/Datadog':
       ensure => directory,
@@ -704,7 +716,7 @@ class datadog_agent (
       owner     => $dd_user,
       group     => $dd_group,
       mode      => '0660',
-      content   => template('datadog_agent/datadog.yaml.erb'),
+      content   => $agent_yaml_content,
       show_diff => false,
       notify    => Service[$datadog_agent::params::service_name],
       require   => File['C:/ProgramData/Datadog'],
@@ -722,7 +734,7 @@ class datadog_agent (
       owner     => $dd_user,
       group     => $dd_group,
       mode      => '0640',
-      content   => template('datadog_agent/datadog.yaml.erb'),
+      content   => $agent_yaml_content,
       show_diff => false,
       notify    => Service[$datadog_agent::params::service_name],
       require   => File['/etc/datadog-agent'],
@@ -748,7 +760,7 @@ class datadog_agent (
     }
 
     class { 'datadog_agent::reports':
-      api_key                   => $api_key,
+      api_key                   => $_api_key,
       datadog_site              => $reports_url,
       manage_dogapi_gem         => $manage_dogapi_gem,
       puppet_gem_provider       => $puppet_gem_provider,
@@ -778,7 +790,7 @@ class datadog_agent (
     case $facts['os']['name'] {
       'Ubuntu','Debian','Raspbian': {
         class { 'datadog_agent::ubuntu_installer':
-          api_key                           => $api_key,
+          api_key                           => $_api_key,
           datadog_site                      => $datadog_site,
           installer_repo_uri                => $agent_repo_uri,
           release                           => $apt_release,
@@ -789,7 +801,7 @@ class datadog_agent (
       }
       'RedHat','CentOS','Fedora','Amazon','Scientific','OracleLinux','AlmaLinux','Rocky', 'XCP-ng' : {
         class { 'datadog_agent::redhat_installer':
-          api_key                           => $api_key,
+          api_key                           => $_api_key,
           datadog_site                      => $datadog_site,
           installer_repo_uri                => $agent_repo_uri,
           rpm_repo_gpgcheck                 => $rpm_repo_gpgcheck,
@@ -799,7 +811,7 @@ class datadog_agent (
       }
       'OpenSuSE', 'SLES' : {
         class { 'datadog_agent::suse_installer':
-          api_key                           => $api_key,
+          api_key                           => $_api_key,
           datadog_site                      => $datadog_site,
           installer_repo_uri                => $agent_repo_uri,
           rpm_repo_gpgcheck                 => $rpm_repo_gpgcheck,

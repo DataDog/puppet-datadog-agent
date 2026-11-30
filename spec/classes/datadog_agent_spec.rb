@@ -1037,4 +1037,48 @@ describe 'datadog_agent' do
       end
     end
   end
+
+  context 'with api_key as Sensitive' do
+    let(:params) do
+      {
+        api_key: sensitive('notakey'),
+      }
+    end
+    let(:facts) do
+      {
+        'os' => {
+          'architecture' => 'x86_64',
+          'family' => 'Debian',
+          'name' => 'Ubuntu',
+          'release' => {
+            'major' => '22',
+            'full' => '22.04',
+          },
+          'distro' => {
+            'codename' => 'jammy',
+          }
+        },
+      }
+    end
+
+    it 'manages datadog.yaml as Sensitive content with the unwrapped key' do
+      resource = catalogue.resource('file', '/etc/datadog-agent/datadog.yaml')
+      expect(resource.sensitive_parameters).to include(:content)
+      expect(resource[:content]).to match(%r{^api_key: notakey\n})
+    end
+
+    context 'with api_key as String' do
+      let(:params) do
+        {
+          api_key: 'notakey',
+        }
+      end
+
+      it 'keeps datadog.yaml as plain content' do
+        resource = catalogue.resource('file', '/etc/datadog-agent/datadog.yaml')
+        expect(resource.sensitive_parameters).not_to include(:content)
+        expect(resource[:content]).to match(%r{^api_key: notakey\n})
+      end
+    end
+  end
 end

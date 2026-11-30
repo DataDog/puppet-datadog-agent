@@ -46,6 +46,14 @@ Once the `datadog_agent` module is installed on your `puppetserver`/`puppetmaste
     }
     ```
 
+    If you pass the key as `Sensitive`, for example as the result of a secret lookup, PuppetDB doesn't store it, and Puppet redacts it in logs and reports. The key is still included in the catalog that Puppet sends to the Puppet agent. On Windows, the key is also passed unwrapped to the installer options. When `puppet_run_reports` is enabled, the key is also passed unwrapped to the reports configuration.
+
+    ```conf
+    class { 'datadog_agent':
+        api_key => Sensitive("<YOUR_DD_API_KEY>"),
+    }
+    ```
+
     If using a Datadog site other than the default 'datadoghq.com', set it here as well:
 
     ```conf
@@ -305,6 +313,7 @@ These variables can be set in the `datadog_agent` class to control settings in t
 |-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `agent_major_version`                   | The version of the Agent to install: either 6 or 7 (default: 7).                                                                                                                                 |
 | `agent_version`                         | Lets you pin a specific minor version of the Agent to install, for example: `1:7.16.0-1`. Leave empty to install the latest version.                                                             |
+| `api_key`                               | Your Datadog API key, as a String or `Sensitive`. With `Sensitive`, the class parameter and `datadog.yaml` content are not stored in PuppetDB and are redacted in logs and reports.              |
 | `collect_ec2_tags`                      | Collect an instance's custom EC2 tags as Agent tags by using `true`.                                                                                                                             |
 | `collect_instance_metadata`             | Collect an instance's EC2 metadata as Agent tags by using `true`.                                                                                                                                |
 | `datadog_site`                          | The Datadog site to report to. Defaults to `datadoghq.com`, eg: `datadoghq.eu` or `us3.datadoghq.com`.                                                                                           |
